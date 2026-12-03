@@ -1005,14 +1005,16 @@ const emptyMessage = memo(() => {
 });
 
 // Priority 1 keeps a chip's label whole: without it the bar's Spacer wins
-// and the label truncates even when the bar has room.
+// and the label truncates even when the bar has room. The paddings are tight
+// on purpose: at cmux's default sidebar width the bar has to fit both chips
+// with two-digit counts, or "Favorites · N" loses its count.
 function barChip(label, isOn, toggle, icon) {
   return HStack({ spacing: 4 }, [
     icon,
     Text(label).font(11).weight("medium").lineLimit(1)
       .color(memo(() => (isOn() ? "primary" : "secondary"))),
   ])
-    .paddingHorizontal(8)
+    .paddingHorizontal(6)
     .paddingVertical(3)
     .cornerRadius(9)
     .background(memo(() => (isOn() ? "#7f7f7f3d" : null)))
@@ -1021,23 +1023,31 @@ function barChip(label, isOn, toggle, icon) {
     .onTap(toggle);
 }
 
+// While Close N (or its spinner) shows, the filter chips drop their words and
+// keep icon and count: at cmux's default sidebar width three full labels do
+// not fit, and the host then cuts all of them, "Close N" down to its ✕.
+const compactBar = memo(() => !!bulkClose() || multiCount() > 1);
+const chipLabel = (word, count) => memo(() => (compactBar() ? String(count()) : word + " · " + count()));
+
 function filterBar() {
-  return HStack({ spacing: 6 }, [
+  return HStack({ spacing: 4 }, [
     barChip(
-      memo(() => "Active · " + activeCount()),
+      chipLabel("Active", activeCount),
       filterActive,
       () => setFilterActive(!filterActive()),
       Circle({ size: 7 }).fill(WORKING_ORANGE),
     ),
     barChip(
-      memo(() => "Favorites · " + favoriteCount()),
+      chipLabel("Favorites", favoriteCount),
       filterFavorites,
       () => setFilterFavorites(!filterFavorites()),
       Image("bookmark.fill").font(9).color(FAVORITE_RED),
     ),
     Spacer(),
     // Close N while 2+ rows are selected; a spinner while a bulk close runs.
-    ForEach({ items: memo(() => (bulkClose() ? ["closing"] : multiCount() > 1 ? ["close"] : [])), key: (k) => k }, (_, k) =>
+    // Priority 1 on the ForEach too: the host lays out its group, not the
+    // chip inside, against the Spacer, and "Close N" lost its label to it.
+    ForEach({ items: memo(() => (bulkClose() ? ["closing"] : multiCount() > 1 ? ["close"] : [])), key: (k) => k, layoutPriority: 1 }, (_, k) =>
       k === "closing"
         // The host draws the regular 32pt spinner; a 16pt-tall frame keeps
         // the bar's height, so the list below doesn't shift.

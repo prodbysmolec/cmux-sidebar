@@ -269,7 +269,9 @@ export function mountSidebar(state, settings = {}) {
   // The chips in the top bar (filters, and Close N while rows are selected).
   const chipNodes = () => findDeep(barId(), (n) => n.props.tappable === true);
 
-  // A chip by the start of its label ("Active", "Favorites", "Close").
+  // A chip by the start of its label ("Active", "Favorites", "Close"). While
+  // Close N or its spinner shows, the filter chips' labels are bare counts,
+  // so they can't be found by name: read chipLabels() then.
   const chip = (label) => {
     const found = chipNodes().find((n) => textsOf(n).join(" ").startsWith(label));
     if (!found) throw new Error(`no chip "${label}"`);
@@ -322,6 +324,8 @@ export function mountSidebar(state, settings = {}) {
     rows,
     row,
     chip,
+    // Every chip's label, left to right (the bar's icons have none).
+    chipLabels: () => chipNodes().map((n) => textsOf(n).join(" ")).filter(Boolean),
     // The guide card's texts, or null while it is closed; tapGuide() taps it.
     guide: () => (openPanel("Sidebar Guide") ? textsOf(openPanel("Sidebar Guide")) : null),
     tapGuide() {

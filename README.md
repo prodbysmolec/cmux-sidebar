@@ -104,9 +104,10 @@ Why I built it and how the performance work went:
 - **Multi-select.** ⇧-click selects a range of rows: from the open workspace, or from your last
   click while a selection is already open. ⌘-click adds or removes one row. While 2 or more rows
   are selected, a **✕ Close N** chip shows at the right of the top bar and closes them all in one
-  click; right-click a selected row → **Close N Workspaces** does the same. ⌘W cannot: cmux sends
-  custom sidebars no key events, and ⌘W is cmux's own **Close Tab**, which closes the focused
-  terminal tab.
+  click; right-click a selected row → **Close N Workspaces** does the same. While that chip or
+  its spinner shows, the **Active** and **Favorites** chips show only their counts, so the bar
+  fits a narrow sidebar. ⌘W cannot close them: cmux sends custom sidebars no key events, and ⌘W
+  is cmux's own **Close Tab**, which closes the focused terminal tab.
 - **Drag and drop.** Drag a row to reorder it, or into or out of a group. While you drag, the
   group the row will land in lights up blue: its header strongly, its rows lightly; nothing lights
   up for the top level. Below each open group's last row sits a thin gap: drop the row past it to

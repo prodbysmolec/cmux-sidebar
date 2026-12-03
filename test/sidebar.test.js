@@ -1126,6 +1126,16 @@ describe("multi-select", () => {
     assert.deepEqual(sb.outline(), ["one", "three"]);
     assert.throws(() => sb.chip("Close"), /no chip/);
   });
+
+  test("the filter chips shorten to their counts while Close N shows", () => {
+    const sb = mountSidebar(open("w1"));
+    assert.deepEqual(sb.chipLabels(), ["Active · 0", "Favorites · 0"]);
+    sb.row("two").tap({ cmd: true });
+    sb.row("four").tap({ cmd: true });
+    assert.deepEqual(sb.chipLabels(), ["0", "0", "Close 2"]);
+    sb.row("four").tap({ cmd: true });
+    assert.deepEqual(sb.chipLabels(), ["Active · 0", "Favorites · 0"]);
+  });
 });
 
 describe("bulk close", () => {
@@ -1147,6 +1157,8 @@ describe("bulk close", () => {
     const sb = mountSidebar(state(0));
     closeTwoAndFour(sb);
     assert.deepEqual([sb.outline(), sb.spinner(), sb.listOpacity()], [["one", "three"], true, 0.5]);
+    // The filter chips stay short under the spinner, so the bar doesn't jump mid-close.
+    assert.deepEqual(sb.chipLabels(), ["0", "0"]);
     // One closed, and a new workspace appeared: the list doesn't move.
     sb.setData(state(1, { gone: ["w2"], extra: [["w5", "five"]] }));
     assert.deepEqual([sb.outline(), sb.spinner()], [["one", "three"], true]);
@@ -1155,6 +1167,7 @@ describe("bulk close", () => {
     assert.deepEqual(sb.outline(), ["one", "three"]);
     sb.setData(state(8, { gone: ["w2", "w4"], extra: [["w5", "five"]] }));
     assert.deepEqual([sb.outline(), sb.spinner(), sb.listOpacity()], [["one", "three", "five"], false, 1]);
+    assert.deepEqual(sb.chipLabels(), ["Active · 0", "Favorites · 0"]);
   });
 
   test("rows cmux keeps show again when the bulk close times out", () => {
