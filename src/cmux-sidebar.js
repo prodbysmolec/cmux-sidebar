@@ -82,6 +82,58 @@ const selectedId = memo(() => data.selectedId() ?? "");
 const groupsById = computed(() => new Map(groupsList().map((g) => [g.id, g])));
 const groupById = (id) => groupsById().get(id);
 
+// Group folders: a "@folder|<path>" line in the group anchor's description
+// (right-click a group -> Folder). A subgroup without one inherits its parent's.
+// "+" / "New Workspace in Group" opens the new workspace there instead of in the anchor's cwd.
+const FOLDER = "@folder|";
+const folderByWs = memoJSON(() => {
+  const out = {};
+  for (const w of data.workspaces() ?? []) {
+    const line = String(w.description ?? "").split("\n").find((l) => l.startsWith(FOLDER));
+    if (line) out[w.id] = line.slice(FOLDER.length).trim();
+  }
+  return out;
+});
+const dirByWs = memoJSON(() => {
+  const out = {};
+  for (const w of data.workspaces() ?? []) if (w.directory) out[w.id] = w.directory;
+  return out;
+});
+function ownFolder(groupId) {
+  const g = groupById(groupId);
+  return (g && folderByWs()[g.anchorId]) || "";
+}
+function groupFolder(groupId) {
+  for (let n = groupTree().byGroupId.get(groupId); n && n.depth >= 0; n = n.parent) {
+    if (!n.group) continue;
+    const f = ownFolder(n.group.id);
+    if (f) return f;
+  }
+  return "";
+}
+function setGroupFolder(groupId, folder) {
+  const g = groupById(groupId);
+  const w = g && (data.workspaces() ?? []).find((x) => x.id === g.anchorId);
+  if (!w) return;
+  const rest = String(w.description ?? "").split("\n").filter((l) => l && !l.startsWith(FOLDER));
+  if (folder) rest.unshift(FOLDER + folder);
+  const description = rest.join("\n");
+  cmux("workspace.action", description
+    ? { action: "set-description", workspace_id: w.id, description }
+    : { action: "clear-description", workspace_id: w.id });
+}
+function folderChoices(node) {
+  const dirs = new Set();
+  const d = dirByWs();
+  const walk = (n) => {
+    for (const w of [n.anchor, ...(n.members ?? [])]) if (w && d[w.id]) dirs.add(d[w.id]);
+    (n.children ?? []).forEach(walk);
+  };
+  if (node) walk(node);
+  return [...dirs].sort();
+}
+const tildify = (p) => String(p).replace(/^\/Users\/[^/]+/, "~");
+
 // One signal per workspace, written only when THAT workspace's data changes,
 // so a row re-runs for its own changes and never scans the list. Entries are
 // kept for ids that went away (reading undefined), so a reader captured
@@ -1670,6 +1722,20 @@ function groupMenu(entry, e, g, withNode, toggle) {
   if (!groupId) return [...items, ...guideMenuItems()];
   return [
     Button("New Workspace in Group", () => newWorkspaceIn(groupId)),
+    Menu("Folder", [
+      Button(memo(() => {
+        const own = ownFolder(groupId);
+        const inherited = groupFolder(groupId);
+        return own ? "Current: " + tildify(own) : inherited ? "Inherited from parent: " + tildify(inherited) : "No folder";
+      }), () => {}),
+      Divider(),
+      ForEach(
+        { items: memoJSON(() => folderChoices(nodeByKey(nodeKey))), key: (d) => d },
+        (d) => Button(memo(() => "Use " + tildify(d())), () => setGroupFolder(groupId, d())),
+      ),
+      Divider(),
+      Button("Remove Folder", () => setGroupFolder(groupId, "")),
+    ]),
     ...items,
     Divider(),
     Button(memo(() => (g().pinned ? "Unpin Group" : "Pin Group")), () =>
@@ -1689,7 +1755,9 @@ let pendingNew = null; // { groupId (null: top level), known: Set of workspace i
 function newWorkspaceIn(groupId) {
   if (!groupId) return;
   pendingNew = { groupId, known: new Set(wsList().map((w) => w.id)) };
-  cmux("workspace.group.new_workspace", { group_id: groupId });
+  const folder = groupFolder(groupId);
+  if (folder) cmux("workspace.create", { group_id: groupId, cwd: folder, group_placement: "end" });
+  else cmux("workspace.group.new_workspace", { group_id: groupId });
 }
 
 // Same as a double-click on the built-in sidebar's empty area: a plain
