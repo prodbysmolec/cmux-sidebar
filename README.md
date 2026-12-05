@@ -45,6 +45,10 @@ Why I built it and how the performance work went:
   can keep a session at "working" after it went quiet (an interrupted Claude Code turn, an omp
   turn with a background job pending, a session restarted in the same terminal); the sidebar
   works around that, see [Supported agents](#supported-agents).
+- **Group activity summary (optional, off by default).** `groupActivity: true` in **Settings**
+  (below) shows `2 running` and `1 waiting` at the right of each group header: workspaces with a
+  working agent and workspaces whose agent needs input, over the group's whole subtree, also
+  while it is collapsed. Nothing shows for a quiet group.
 - **Row titles follow the agent's pane.** cmux names a workspace after its focused pane, so a
   split with a shell, a dev server or a file viewer in front hides the title the agent
   generates. The row shows the agent pane's title instead while the focused pane hosts no agent.
@@ -60,7 +64,7 @@ Why I built it and how the performance work went:
   finishes while the clock is off, so turning it on shows the clocks of the last hour at once.
 - **Settings.** Set them in the `SETTINGS` block at the top of
   `~/.config/cmux/sidebars/cmux-sidebar.js`: `recentClock: true` turns on the recently finished
-  clock. An update replaces that file, so set them again after updating. The Settings page is
+  clock, `groupActivity: true` the group activity summary. An update replaces that file, so set them again after updating. The Settings page is
   hidden for now: `settingsPage: true` shows a gear at the right of the top bar that opens it in
   place of the list, with the recently finished clock toggle. The cmux sidebar runtime has no
   storage, so a change made on that page lasts until the sidebar mounts again (cmux launch, a

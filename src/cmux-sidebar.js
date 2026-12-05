@@ -28,6 +28,8 @@ const SETTINGS = {
   recentClock: false,
   // The gear in the top bar that opens the Settings page. Hidden for now.
   settingsPage: false,
+  // "2 running  1 waiting" on each group header, over its whole subtree, collapsed too.
+  groupActivity: false,
 };
 
 // --- change-only data ------------------------------------------------------------
@@ -1591,6 +1593,24 @@ function groupHeader(entry, e) {
   // The anchor's dot and clock mount only while shown, like a row's.
   const marks = memoJSON(() => [state() && "dot", recentShown() && "clock"].filter(Boolean));
   const dotInset = memo(() => (state() ? 18 : 0));
+  // Opt-in (SETTINGS.groupActivity): working and waiting workspaces over the whole subtree,
+  // anchors included. Waiting = an agent needs input; a waiting workspace doesn't count as running.
+  const activitySummary = SETTINGS.groupActivity && memoJSON(() => {
+    const node = nodeByKey(nodeKey);
+    if (!node) return [];
+    let running = 0;
+    let waiting = 0;
+    for (const x of [node.anchor, ...descendantsOf(node)]) {
+      const w = x && wsSig(x.id)();
+      if (!w) continue;
+      if ((w.agents ?? []).some((a) => a.status === "needs_input")) waiting += 1;
+      else if (activity(w) === "working") running += 1;
+    }
+    return [
+      running && { k: "running", t: running + " running", c: WORKING_ORANGE },
+      waiting && { k: "waiting", t: waiting + " waiting", c: FAVORITE_RED },
+    ].filter(Boolean);
+  });
   // Menu actions resolve the node at click time (the tree rebuilds per tick).
   const withNode = (fn) => () => {
     const node = nodeByKey(nodeKey);
@@ -1620,6 +1640,9 @@ function groupHeader(entry, e) {
         (k === "dot" ? activityDot(state) : recentClock().paddingLeading(dotInset))),
     ]).layoutPriority(1),
     Spacer(),
+    // Mounted only when on, so the header keeps its node budget otherwise.
+    ...(SETTINGS.groupActivity ? [ForEach({ items: activitySummary, key: (x) => x.k }, (x) =>
+      Text(memo(() => x().t)).font(10).weight("medium").color(memo(() => x().c)).lineLimit(1).fixedSize())] : []),
     // Hover-revealed `+`, styled like the row close button. Virtual headers
     // have no group to create into, so theirs stays hidden and inert.
     Image("plus")
