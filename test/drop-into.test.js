@@ -35,8 +35,8 @@ test("the row lands right after the group's title in the tabs", () => {
   assert.deepEqual(re.params, { workspace_id: "x", index: "2" });
 });
 
-test("a row dropped right under a collapsed group's title joins it and opens the group", () => {
-  const sb = mountSidebar(tree({ gR: { collapsed: true } }));
+test("with dropIntoCollapsed, a row dropped right under a collapsed group's title joins it and opens the group", () => {
+  const sb = mountSidebar(tree({ gR: { collapsed: true } }), { dropIntoCollapsed: true });
   sb.drop("x", 7, { side: "above" }); // [..., Archive, |]
   const ops = groupOps(sb);
   assert.deepEqual(ops, [
@@ -53,8 +53,8 @@ test("a group dropped right under another group's title nests into it with its s
   assert.deepEqual(renames, [["gW", "Archive/Work"], ["gA", "Archive/Work/API"], ["gB", "Archive/Work/Web"]]);
 });
 
-test("a group dropped right under a collapsed group's title nests into it too", () => {
-  const sb = mountSidebar(tree({ gR: { collapsed: true } }));
+test("with dropIntoCollapsed, a group dropped right under a collapsed group's title nests into it too", () => {
+  const sb = mountSidebar(tree({ gR: { collapsed: true } }), { dropIntoCollapsed: true });
   sb.drop("h:g:gW", 6, { side: "below" });
   const renames = sb.take().filter((a) => a.method === "workspace.group.rename").map((a) => a.params.name);
   assert.deepEqual(renames, ["Archive/Work", "Archive/Work/API", "Archive/Work/Web"]);
@@ -67,5 +67,40 @@ test("a dragged group lights up the group it would go into, never one of its own
   sb.dragOver("h:g:gW", 1); // under its own API
   assert.deepEqual(lit(sb), []);
   sb.dragEnd();
+  assert.deepEqual(lit(sb), []);
+});
+
+// Three collapsed top-level groups, one row each.
+const collapsedTree = () => ({
+  workspaces: workspaces(
+    { id: "a", title: "Alpha", group: "gA" },
+    { id: "a1", title: "alpha-one", group: "gA" },
+    { id: "b", title: "Beta", group: "gB" },
+    { id: "b1", title: "beta-one", group: "gB" },
+    { id: "c", title: "Gamma", group: "gC" },
+    { id: "c1", title: "gamma-one", group: "gC" },
+    { id: "x", title: "loose" },
+  ),
+  groups: [group("gA", "Alpha", "a", { collapsed: true }), group("gB", "Beta", "b", { collapsed: true }),
+    group("gC", "Gamma", "c", { collapsed: true })],
+});
+
+test("by default collapsed groups stay reorderable: a group dropped under a collapsed title only moves", () => {
+  const sb = mountSidebar(collapsedTree());
+  sb.drop("h:g:gC", 1);
+  assert.deepEqual(sb.take().map((a) => a.method), ["workspace.reorder_many"]);
+});
+
+test("by default a loose row dropped between or below collapsed groups stays loose", () => {
+  for (const index of [1, 2]) {
+    const sb = mountSidebar(collapsedTree());
+    sb.drop("x", index, { side: "above" });
+    assert.deepEqual(groupOps(sb), [], "index " + index);
+  }
+});
+
+test("by default a dragged group doesn't light up a collapsed group", () => {
+  const sb = mountSidebar(collapsedTree());
+  sb.dragOver("h:g:gC", 1);
   assert.deepEqual(lit(sb), []);
 });

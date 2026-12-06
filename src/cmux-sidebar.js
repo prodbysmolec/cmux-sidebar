@@ -30,6 +30,10 @@ const SETTINGS = {
   settingsPage: false,
   // "2 running  1 waiting" on each group header, over its whole subtree, collapsed too.
   groupActivity: false,
+  // A drop right under a COLLAPSED group's title goes into that group (and opens it). Off: that
+  // slot keeps its reorder meaning, so a list of collapsed groups can still be reordered (cmux
+  // reports the same slot for both, so only one meaning can be on).
+  dropIntoCollapsed: false,
 };
 
 // --- change-only data ------------------------------------------------------------
@@ -1195,7 +1199,7 @@ function guideCard() {
     guideNote("Right-click acts on the row, or on the selection. Double-click renames."),
     guideNote("Double-click the empty space under the list for a new workspace outside every group."),
     guideNote("The ✕ on hover closes at once, without asking."),
-    guideNote("Drag to reorder: the group the row will land in lights up blue. Drop right under a group's title to put a row or a whole group inside it (works collapsed too). Drop just below a group's last row to leave it; each step lower leaves one more level."),
+    guideNote("Drag to reorder: the group the row will land in lights up blue. Drop right under an open group's title to put a row or a whole group inside it. Drop just below a group's last row to leave it; each step lower leaves one more level."),
   ]).onTap(() => setPanel(null));
 }
 
@@ -1276,11 +1280,11 @@ function rowDrop(id, index, side, moving) {
     return e.kind === "ws" && stays(e);
   }) ?? null;
   const nextAny = entries.slice(index).find(stays) ?? null;
-  // The slot right under a group title always means INTO that group, collapsed or
-  // not and whatever the pointer's X: drop on a title to put the row inside. Rows already in that
+  // The slot right under an open group's title (a collapsed one only with
+  // SETTINGS.dropIntoCollapsed) means INTO that group, whatever the pointer's X: drop on a title to put the row inside. Rows already in that
   // group's subtree keep the old rules (reorder inside a collapsed list, drag the last row out).
   const intoNode = prev && prev.kind === "header" ? nodeByKey(prev.nodeKey) : null;
-  if (intoNode) {
+  if (canDropInto(intoNode)) {
     const { byGroupId } = groupTree();
     const ws = wsList();
     const inside = [...moving].every((rid) => {
@@ -1316,11 +1320,18 @@ function rowDrop(id, index, side, moving) {
 // reports each slot and side change, never pointer motion.
 const [dropGroup, setDropGroup] = signal(undefined);
 
+// Whether the slot right under this group's title means "into it" (see SETTINGS.dropIntoCollapsed).
+const canDropInto = (node) => !!node && (SETTINGS.dropIntoCollapsed || !nodeCollapsed(node));
+
 function handleDragChange(drag) {
   if (drag && drag.id.startsWith("h:")) { // light up the group a dragged group goes into
     const above = flatEntries().filter((e) => e.id !== drag.id)[drag.index - 1];
     const target = above && above.kind === "header" && above.groupId ? nodeByKey(above.nodeKey) : null;
     const self = nodeByKey(drag.id.slice(2));
+    if (!canDropInto(target)) {
+      setDropGroup(undefined);
+      return;
+    }
     setDropGroup(target && self && !isWithin(target, self) ? above.groupId : undefined);
     return;
   }
@@ -1419,7 +1430,7 @@ function moveGroup(id, index, side) {
 
   let parent;
   const above = entries[index - 1]; // right under a group title = into that group
-  if (above && above.kind === "header" && !own.has(above.id)) {
+  if (above && above.kind === "header" && !own.has(above.id) && canDropInto(nodeByKey(above.nodeKey))) {
     parent = nodeByKey(above.nodeKey);
     if (nodeCollapsed(parent)) toggleNode(parent);
   } else if (side === "below") {
