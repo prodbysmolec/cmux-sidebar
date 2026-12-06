@@ -51,7 +51,7 @@ Why I built it and how the performance work went:
   while it is collapsed. Nothing shows for a quiet group.
 - **Subagent tree (optional, off by default).** `subagentTree: true` in **Settings** (below)
   lists a session's subagents (cmux's `agents[].children`: Claude Code Agent/Task runs, omp and
-  Pi subagents) under its workspace row, up to the 8 most recent: an orange dot and the elapsed
+  Pi subagents) under its workspace row, up to the 4 most recent: an orange dot and the elapsed
   time while one runs, a green check once it settles, until cmux prunes it. They are fixed rows
   of their own in the list; while the setting is off nothing is computed or mounted for them.
   cmux learns about Claude Code subagents from its hooks, so a background subagent

@@ -30,6 +30,8 @@ const SETTINGS = {
   settingsPage: false,
   // "2 running  1 waiting" on each group header, over its whole subtree, collapsed too.
   groupActivity: false,
+  // A session's subagents as a small tree under its workspace row (the most recent few).
+  subagentTree: false,
 };
 
 // --- change-only data ------------------------------------------------------------
@@ -975,12 +977,14 @@ function keyed(entries) {
   return entries;
 }
 
-// A session's subagents (cmux's agents[].children: Claude Code Agent/Task runs, omp/pi
-// subagents) list as a small tree under its workspace row. Each is its own fixed entry in the
-// flat list, so a row without subagents costs nothing. Only the ids live here, so the list
-// changes when a subagent appears or is pruned, never on its running state or elapsed time.
-const SUB_MAX = 8;
-const subagentIds = memoJSON(() => {
+// With SETTINGS.subagentTree, a session's subagents (cmux's agents[].children: Claude Code
+// Agent/Task runs, omp/pi subagents) list as a small tree under its workspace row. Each is its
+// own fixed entry in the flat list, so a row without subagents costs nothing. Only the ids live
+// here, so the list changes when a subagent appears or is pruned, never on its running state or
+// elapsed time. Off, nothing is computed: no memo, no entries.
+const SUB_MAX = 4;
+const NO_SUBAGENTS = {};
+const subagentIds = !SETTINGS.subagentTree ? () => NO_SUBAGENTS : memoJSON(() => {
   const out = {};
   for (const w of data.workspaces() ?? []) {
     const ids = (w.agents ?? []).flatMap((a) => (a.children ?? []).map((c) => c.id));
@@ -992,6 +996,7 @@ const subagentIds = memoJSON(() => {
 // A workspace entry followed by its subagents' entries, which share its level and group.
 function pushWithSubagents(out, entry) {
   out.push(entry);
+  if (!SETTINGS.subagentTree) return;
   const ids = subagentIds()[entry.wsId] ?? [];
   ids.forEach((childId, i) => out.push({
     kind: "sub",
@@ -1913,9 +1918,9 @@ function subagentRow(entry, e) {
 function entryRow(e, key) {
   const entry = entryByKey.get(key);
   if (entry.kind === "header") return entry.editing ? groupEditRow(entry, e) : groupHeader(entry, e);
+  if (entry.kind === "sub") return subagentRow(entry, e);
   // A group's end: empty, so nothing grabs it; its margin is the level a
   // row dropped there takes (the host reads nesting from marginLeading).
-  if (entry.kind === "sub") return subagentRow(entry, e);
   if (entry.kind === "end") return Spacer().frame({ height: GROUP_END_HEIGHT }).marginLeading(memo(() => e().depth * INDENT));
   const w = wsSig(entry.wsId);
   return entry.editing ? workspaceEditRow(w, e) : workspaceRow(w, e);
