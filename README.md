@@ -101,6 +101,12 @@ Why I built it and how the performance work went:
   when they come from a subgroup.
 - **Create inside a group.** Use the hover `+` on a group header, or right-click →
   **New Workspace in Group**. Right-click a workspace → **Move to Group** lists the full tree.
+- **Group folders.** Right-click a group → **Folder** → **Use …** picks one of the working
+  directories of the group's workspaces; the group's `+` and **New Workspace in Group** then open
+  the new workspace in that folder instead of the anchor workspace's directory. A subgroup without
+  a folder of its own uses its parent's (the menu shows it as inherited); **Remove Folder** clears
+  it. The runtime has no storage, so the folder is kept as a `@folder|<path>` line in the group
+  anchor workspace's description, where it persists with the workspace.
 - **Create at the top level.** Double-click the empty space under the list, as in the built-in
   sidebar: a new workspace opens at the end of the list, outside every group. cmux puts a custom
   sidebar inside a scroll view, so no view can reach down to the bottom edge; the empty area is a
